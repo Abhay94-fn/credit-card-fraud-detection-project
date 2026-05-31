@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulator - FraudGuard AI</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head><body>
+  <!-- Floating particle background -->
+  <div id="particleBg" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;"></div>
+
+  <div id="navbar"></div>
+  <div class="container page-3d-enter" style="position:relative;z-index:1;">
+    <div class="page-header"><h1>Real-Time Transaction Simulator</h1><p>Watch live fraud detection as transactions flow through the system</p></div>
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center">
+      <button class="btn btn-primary" id="startBtn" onclick="startSim()">Start Simulation</button>
+      <button class="btn btn-danger" id="stopBtn" onclick="stopSim()" disabled>Stop</button>
+      <label style="color:var(--text-secondary);font-size:.85rem;display:flex;align-items:center;gap:6px;">
+        Speed: <input type="range" class="slider" style="width:120px" id="speedSlider" min="500" max="5000" value="2000" step="100">
+        <span id="speedVal" class="slider-value">2.0s</span>
+      </label>
+      <label style="color:var(--text-secondary);font-size:.85rem;display:flex;align-items:center;gap:6px;">
+        <input type="checkbox" id="voiceToggle" checked> Voice Alerts
+      </label>
+    </div>
+
+    <div class="stats-grid tilt-card" id="simStats">
+      <div class="stat-card blue"><div class="stat-label">Simulated</div><div class="stat-value" id="simTotal">0</div></div>
+      <div class="stat-card red"><div class="stat-label">Fraud Found</div><div class="stat-value" id="simFraud">0</div></div>
+      <div class="stat-card green"><div class="stat-label">Genuine</div><div class="stat-value" id="simGenuine">0</div></div>
+      <div class="stat-card purple"><div class="stat-label">Avg Response</div><div class="stat-value" id="simTime">0ms</div></div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="glass-card glass-card-3d chart-card"><div class="card-header"><span class="card-title">Live Risk Score Feed</span></div><canvas id="simChart"></canvas></div>
+      <div class="glass-card glass-card-3d" style="min-height:320px;">
+        <div class="card-header"><span class="card-title">Live Fraud Alerts</span><span class="badge badge-fraud" id="simAlertCount">0</span></div>
+        <div class="alerts-panel" id="simAlerts"><p style="text-align:center;color:var(--text-muted);padding:20px;">Start the simulation to see live alerts</p></div>
+      </div>
+    </div>
+
+    <div class="glass-card glass-card-3d" style="margin-bottom:40px;">
+      <div class="card-header"><span class="card-title">Transaction Replay Timeline</span></div>
+      <div id="replayTimeline" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="/static/js/app.js"></script>
+  <script src="/static/js/three-scenes.js"></script>
+  <script>
+    document.getElementById('navbar').innerHTML = buildNavbar('simulator');
+    initParticleBackground('particleBg');
+
+    document.getElementById('voiceToggle').addEventListener('change', (e) => {
+      localStorage.setItem('voiceAlerts', e.target.checked ? 'on' : 'off');
+    });
+
+    let simInterval = null, simChart = null;
+    let simData = { labels: [], scores: [], colors: [] };
+    let simCounts = { total: 0, fraud: 0, genuine: 0, timeSum: 0 };
+
+    const speedSlider = document.getElementById('speedSlider');
+    speedSlider.addEventListener('input', () => {
+      document.getElementById('speedVal').textContent = (speedSlider.value/1000).toFixed(1)+'s';
+      if (simInterval) { stopSim(); startSim(); }
+    });
+
+    function initChart() {
+      const ctx = document.getElementById('simChart');
+      simChart = new Chart(ctx, {
+        type: 'line',
+        data: { labels: [], datasets: [{
+          label: 'Risk Score', data: [], borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)',
+          fill: true, tension: 0.4, pointRadius: 5, pointBackgroundColor: []
+        }]},
+        options: { responsive: true, animation: { duration: 300 },
+          scales: { y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+                    x: { grid: { display: false }, ticks: { color: '#94a3b8', maxTicksLimit: 20 } } },
+          plugins: { legend: { labels: { color: '#94a3b8' } } }
+        }
+      });
+    }
+
+    function generateRandomTransaction() {
+      const isFraudAttempt = Math.random() < 0.15;
+      const t = {};
+      t.Time = Math.random() * 172000;
+      for (let i = 1; i <= 28; i++) {
+        const base = (Math.random() - 0.5) * 4;
+        t[`V${i}`] = isFraudAttempt ? base * (1 + Math.random() * 2) * (Math.random() > 0.5 ? 1 : -1) : base;
+      }
+      t.Amount = isFraudAttempt ? Math.random() * 500 + 50 : Math.random() * 200 + 5;
+      return t;
+    }
+
+    async function simulateOne() {
+      const txn = generateRandomTransaction();
+      try {
+        const res = await apiCall('/predict', { method: 'POST', body: JSON.stringify(txn) });
+        if (!res.ok) return;
+        const r = await res.json();
+        simCounts.total++;
+        simCounts.timeSum += r.response_time_ms;
+        if (r.prediction_label === 'FRAUD') simCounts.fraud++;
+        else simCounts.genuine++;
+
+        document.getElementById('simTotal').textContent = simCounts.total;
+        document.getElementById('simFraud').textContent = simCounts.fraud;
+        document.getElementById('simGenuine').textContent = simCounts.genuine;
+        document.getElementById('simTime').textContent = (simCounts.timeSum / simCounts.total).toFixed(1) + 'ms';
+
+        const ds = simChart.data.datasets[0];
+        simChart.data.labels.push(`#${r.transaction_id}`);
+        ds.data.push(r.risk_score);
+        ds.pointBackgroundColor.push(r.risk_score >= 70 ? '#ef4444' : r.risk_score >= 40 ? '#f59e0b' : '#10b981');
+        if (ds.data.length > 30) { simChart.data.labels.shift(); ds.data.shift(); ds.pointBackgroundColor.shift(); }
+        simChart.update();
+
+        const dot = document.createElement('div');
+        dot.className = `neon-indicator ${getNeonClass(r.risk_score)}`;
+        dot.title = `#${r.transaction_id}: ${r.risk_score.toFixed(1)}% risk`;
+        dot.style.cursor = 'pointer';
+        document.getElementById('replayTimeline').appendChild(dot);
+
+        if (r.prediction_label === 'FRAUD') {
+          document.getElementById('simAlertCount').textContent = simCounts.fraud;
+          const panel = document.getElementById('simAlerts');
+          if (simCounts.fraud === 1) panel.innerHTML = '';
+          panel.innerHTML = `<div class="alert-item"><span class="neon-indicator neon-red"></span><span class="alert-msg">Transaction #${r.transaction_id} flagged - $${(txn.Amount).toFixed(2)}</span><span class="alert-risk" style="color:var(--accent-red)">${r.risk_score.toFixed(1)}%</span></div>` + panel.innerHTML;
+          showToast(`FRAUD: Transaction #${r.transaction_id}`, 'error', 3000);
+          voiceAlert(`Fraud detected. Transaction ${r.transaction_id}.`);
+        }
+      } catch(e) { console.log(e); }
+    }
+
+    function startSim() {
+      if (!simChart) initChart();
+      document.getElementById('startBtn').disabled = true;
+      document.getElementById('stopBtn').disabled = false;
+      simInterval = setInterval(simulateOne, parseInt(speedSlider.value));
+      showToast('Simulation started', 'info');
+    }
+    function stopSim() {
+      clearInterval(simInterval); simInterval = null;
+      document.getElementById('startBtn').disabled = false;
+      document.getElementById('stopBtn').disabled = true;
+      showToast('Simulation stopped', 'warning');
+    }
+  </script>
+</body></html>

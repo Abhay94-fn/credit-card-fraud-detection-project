@@ -1,0 +1,51 @@
+{
+  "feature_names": [
+    "Time",
+    "V1",
+    "V2",
+    "V3",
+    "V4",
+    "V5",
+    "V6",
+    "V7",
+    "V8",
+    "V9",
+    "V10",
+    "V11",
+    "V12",
+    "V13",
+    "V14",
+    "V15",
+    "V16",
+    "V17",
+    "V18",
+    "V19",
+    "V20",
+    "V21",
+    "V22",
+    "V23",
+    "V24",
+    "V25",
+    "V26",
+    "V27",
+    "V28",
+    "Amount"
+  ],
+  "threshold": 0.9840676784515381,
+  "roc_auc": 0.9220193859942106,
+  "confusion_matrix": [
+    [
+      23930,
+      22
+    ],
+    [
+      31,
+      17
+    ]
+  ],
+  "is_supervised": true,
+  "training_stats": {
+    "balanced_samples": 191616,
+    "original_fraud_ratio": 0.002
+  }
+}

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - FraudGuard AI</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head><body>
+  <div id="navbar"></div>
+  <div class="container page-3d-enter">
+    <div class="page-header"><h1>Analytics Dashboard</h1><p>Real-time fraud detection insights and metrics</p></div>
+    <div class="stats-grid tilt-card" id="dashStats">
+      <div class="stat-card blue"><div class="stat-label">Total Transactions</div><div class="stat-value" id="dTotal">&mdash;</div></div>
+      <div class="stat-card red"><div class="stat-label">Fraud Detected</div><div class="stat-value" id="dFraud">&mdash;</div></div>
+      <div class="stat-card green"><div class="stat-label">Fraud Rate</div><div class="stat-value" id="dRate">&mdash;</div></div>
+      <div class="stat-card purple"><div class="stat-label">High Risk (>70)</div><div class="stat-value" id="dHigh">&mdash;</div></div>
+    </div>
+    <div class="chart-grid">
+      <div class="glass-card glass-card-3d chart-card"><div class="card-header"><span class="card-title">Risk Score Timeline</span></div><canvas id="dashTimeline"></canvas></div>
+      <div class="glass-card glass-card-3d chart-card"><div class="card-header"><span class="card-title">Risk Distribution</span></div><canvas id="dashDistribution"></canvas></div>
+      <div class="glass-card glass-card-3d chart-card"><div class="card-header"><span class="card-title">Fraud vs Genuine</span></div><canvas id="dashPie"></canvas></div>
+      <div class="glass-card glass-card-3d chart-card"><div class="card-header"><span class="card-title">Amount by Risk Level</span></div><canvas id="dashAmountChart"></canvas></div>
+    </div>
+
+    <div class="glass-card glass-card-3d" style="margin-bottom:40px;">
+      <div class="card-header"><span class="card-title">Batch Upload - CSV Fraud Detection</span></div>
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('csvFile').click()">
+        <div class="drop-icon" style="font-size:1.5rem;opacity:0.5;margin-bottom:12px;">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+        </div>
+        <p><strong>Drag and drop your CSV file here</strong></p>
+        <p style="font-size:.8rem;margin-top:4px;">or click to browse (must contain transaction features)</p>
+        <input type="file" id="csvFile" accept=".csv" style="display:none">
+      </div>
+      <div id="batchResult" style="margin-top:16px;"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="/static/js/app.js"></script>
+  <script>
+    document.getElementById('navbar').innerHTML = buildNavbar('dashboard');
+
+    async function loadDashboard() {
+      try {
+        const [sRes, tRes, dRes] = await Promise.all([
+          apiCall('/analytics/summary'), apiCall('/analytics/timeline'), apiCall('/analytics/distribution')
+        ]);
+        if (sRes.ok) {
+          const s = await sRes.json();
+          document.getElementById('dTotal').textContent = s.total_transactions.toLocaleString();
+          document.getElementById('dFraud').textContent = s.total_fraud.toLocaleString();
+          document.getElementById('dRate').textContent = (s.fraud_rate * 100).toFixed(2) + '%';
+          document.getElementById('dHigh').textContent = s.high_risk_count.toLocaleString();
+          new Chart(document.getElementById('dashPie'), {
+            type:'doughnut', data:{labels:['Genuine','Fraud'],datasets:[{data:[s.total_genuine,s.total_fraud],backgroundColor:['rgba(16,185,129,0.7)','rgba(239,68,68,0.7)'],borderWidth:0}]},
+            options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#94a3b8'}}}}
+          });
+        }
+        if (tRes.ok) {
+          const data = await tRes.json();
+          new Chart(document.getElementById('dashTimeline'), {
+            type:'line', data:{labels:data.map((d,i)=>`#${d.id||i+1}`),datasets:[
+              {label:'Risk Score',data:data.map(d=>d.risk_score),borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,0.1)',fill:true,tension:0.4,pointRadius:3,pointBackgroundColor:data.map(d=>d.risk_score>=70?'#ef4444':d.risk_score>=40?'#f59e0b':'#10b981')},
+              {label:'Amount',data:data.map(d=>d.amount),borderColor:'#8b5cf6',backgroundColor:'rgba(139,92,246,0.1)',fill:false,tension:0.3,pointRadius:2,yAxisID:'y1'}
+            ]},options:{responsive:true,scales:{y:{min:0,max:100,grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#94a3b8'}},y1:{position:'right',grid:{display:false},ticks:{color:'#94a3b8'}},x:{grid:{display:false},ticks:{color:'#94a3b8',maxTicksLimit:15}}},plugins:{legend:{labels:{color:'#94a3b8'}}}}
+          });
+
+          const lowAmt = data.filter(d=>d.risk_score<40).reduce((s,d)=>s+(d.amount||0),0);
+          const medAmt = data.filter(d=>d.risk_score>=40&&d.risk_score<70).reduce((s,d)=>s+(d.amount||0),0);
+          const highAmt = data.filter(d=>d.risk_score>=70).reduce((s,d)=>s+(d.amount||0),0);
+          new Chart(document.getElementById('dashAmountChart'), {
+            type:'bar', data:{labels:['Low Risk','Medium Risk','High Risk'],datasets:[{label:'Total Amount ($)',data:[lowAmt,medAmt,highAmt],backgroundColor:['rgba(16,185,129,0.6)','rgba(245,158,11,0.6)','rgba(239,68,68,0.6)'],borderRadius:8}]},
+            options:{responsive:true,scales:{y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#94a3b8'}},x:{grid:{display:false},ticks:{color:'#94a3b8'}}},plugins:{legend:{labels:{color:'#94a3b8'}}}}
+          });
+        }
+        if (dRes.ok) {
+          const d = await dRes.json();
+          new Chart(document.getElementById('dashDistribution'), {
+            type:'bar', data:{labels:d.labels,datasets:[{label:'Transactions',data:d.values,backgroundColor:d.labels.map((_,i)=>{const hue=120-i*12; return `hsla(${hue},70%,50%,0.6)`;}),borderRadius:6}]},
+            options:{responsive:true,scales:{y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#94a3b8'}},x:{grid:{display:false},ticks:{color:'#94a3b8'}}},plugins:{legend:{display:false}}}
+          });
+        }
+      } catch(e) { console.log('Dashboard loading:', e.message); }
+    }
+
+    const dz = document.getElementById('dropZone');
+    const fi = document.getElementById('csvFile');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+    dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); if(e.dataTransfer.files.length) uploadCSV(e.dataTransfer.files[0]); });
+    fi.addEventListener('change', () => { if(fi.files.length) uploadCSV(fi.files[0]); });
+
+    async function uploadCSV(file) {
+      const fd = new FormData(); fd.append('file', file);
+      document.getElementById('batchResult').innerHTML = '<div class="spinner"></div><p style="text-align:center;color:var(--text-secondary)">Processing batch...</p>';
+      try {
+        const res = await fetch('/api/batch/upload', { method:'POST', body:fd, headers: localStorage.getItem('token') ? {'Authorization':`Bearer ${localStorage.getItem('token')}`} : {} });
+        if (!res.ok) throw new Error((await res.json()).detail);
+        const r = await res.json();
+        document.getElementById('batchResult').innerHTML = `
+          <div class="stats-grid tilt-card">
+            <div class="stat-card blue"><div class="stat-label">Processed</div><div class="stat-value">${r.total_processed}</div></div>
+            <div class="stat-card red"><div class="stat-label">Fraud</div><div class="stat-value">${r.fraud_count}</div></div>
+            <div class="stat-card green"><div class="stat-label">Genuine</div><div class="stat-value">${r.genuine_count}</div></div>
+          </div>`;
+        showToast(`Batch complete: ${r.total_processed} processed, ${r.fraud_count} fraud detected`, 'success');
+        loadDashboard();
+      } catch(e) { showToast(e.message, 'error'); document.getElementById('batchResult').innerHTML = ''; }
+    }
+
+    loadDashboard();
+  </script>
+</body></html>

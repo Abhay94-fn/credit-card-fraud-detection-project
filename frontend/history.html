@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>History - FraudGuard AI</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head><body>
+  <div id="navbar"></div>
+  <div class="container">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+      <div><h1>Transaction History</h1><p>View and export all scanned transactions</p></div>
+      <div style="display:flex;gap:8px;">
+        <select id="filterLabel" class="form-input" style="width:auto;">
+          <option value="">All</option><option value="FRAUD">Fraud Only</option><option value="GENUINE">Genuine Only</option>
+        </select>
+        <a href="/api/history/export/csv" class="btn btn-outline btn-sm" download>Export CSV</a>
+      </div>
+    </div>
+    <div class="glass-card">
+      <div class="table-container">
+        <table>
+          <thead><tr><th>ID</th><th>Time</th><th>Amount</th><th>Risk</th><th>Label</th><th>Confidence</th><th>Error</th><th>Speed</th><th>Report</th></tr></thead>
+          <tbody id="historyBody"><tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text-muted)">Loading...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </div>
+  <script src="/static/js/app.js"></script>
+  <script>
+    document.getElementById('navbar').innerHTML = buildNavbar('history');
+    let currentPage = 1;
+    const perPage = 15;
+
+    async function loadHistory(page) {
+      currentPage = page;
+      const label = document.getElementById('filterLabel').value;
+      const url = `/history?page=${page}&per_page=${perPage}${label ? `&label=${label}` : ''}`;
+      try {
+        const res = await apiCall(url);
+        if (!res.ok) throw new Error('Failed to load');
+        const data = await res.json();
+        const tbody = document.getElementById('historyBody');
+        if (data.transactions.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text-muted)">No transactions found</td></tr>';
+        } else {
+          tbody.innerHTML = data.transactions.map(t => `<tr>
+            <td>#${t.id}</td>
+            <td style="font-size:.8rem">${formatTime(t.timestamp)}</td>
+            <td>$${(t.amount||0).toFixed(2)}</td>
+            <td><div style="display:flex;align-items:center;gap:6px"><span class="neon-indicator ${getNeonClass(t.risk_score)}"></span><span style="font-family:var(--font-mono);color:${getRiskColor(t.risk_score)}">${t.risk_score.toFixed(1)}%</span></div></td>
+            <td><span class="badge ${t.prediction_label==='FRAUD'?'badge-fraud':'badge-genuine'}">${t.prediction_label}</span></td>
+            <td>${t.confidence.toFixed(1)}%</td>
+            <td style="font-family:var(--font-mono);font-size:.75rem">${t.reconstruction_error.toFixed(6)}</td>
+            <td>${(t.response_time_ms||0).toFixed(1)}ms</td>
+            <td><a href="/api/reports/pdf/${t.id}" target="_blank" class="btn btn-sm btn-outline">PDF</a></td>
+          </tr>`).join('');
+        }
+
+        const totalPages = Math.ceil(data.total / perPage);
+        const pagDiv = document.getElementById('pagination');
+        pagDiv.innerHTML = '';
+        if (totalPages > 1) {
+          if (page > 1) pagDiv.innerHTML += `<button onclick="loadHistory(${page-1})">Prev</button>`;
+          for (let i = Math.max(1, page-2); i <= Math.min(totalPages, page+2); i++) {
+            pagDiv.innerHTML += `<button class="${i===page?'active':''}" onclick="loadHistory(${i})">${i}</button>`;
+          }
+          if (page < totalPages) pagDiv.innerHTML += `<button onclick="loadHistory(${page+1})">Next</button>`;
+        }
+      } catch(e) { console.log(e.message); }
+    }
+
+    document.getElementById('filterLabel').addEventListener('change', () => loadHistory(1));
+    loadHistory(1);
+  </script>
+</body></html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Model Insights - FraudGuard AI</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head><body>
+  <div id="navbar"></div>
+  <div class="container page-3d-enter">
+    <div class="page-header"><h1>Model Insights</h1><p>Autoencoder performance metrics, ROC curve, and confusion matrix</p></div>
+
+    <div class="stats-grid tilt-card" id="modelStats">
+      <div class="stat-card blue"><div class="stat-label">ROC-AUC</div><div class="stat-value" id="mAuc">&mdash;</div></div>
+      <div class="stat-card green"><div class="stat-label">Avg Precision</div><div class="stat-value" id="mPrec">&mdash;</div></div>
+      <div class="stat-card purple"><div class="stat-label">Encoding Dim</div><div class="stat-value" id="mDim">&mdash;</div></div>
+      <div class="stat-card red"><div class="stat-label">Threshold</div><div class="stat-value" id="mThresh">&mdash;</div></div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="glass-card glass-card-3d chart-card"><div class="card-header"><span class="card-title">ROC Curve</span></div><canvas id="rocChart"></canvas></div>
+      <div class="glass-card glass-card-3d chart-card"><div class="card-header"><span class="card-title">Confusion Matrix</span></div><canvas id="cmChart"></canvas></div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="glass-card glass-card-3d">
+        <div class="card-header"><span class="card-title">Reconstruction Error Distribution</span></div>
+        <div class="stats-grid tilt-card" style="margin-bottom:0">
+          <div class="stat-card green" style="padding:16px"><div class="stat-label">Normal MSE (mean)</div><div class="stat-value" style="font-size:1.2rem" id="mNormMean">&mdash;</div><div class="stat-sub" id="mNormStd">&mdash;</div></div>
+          <div class="stat-card red" style="padding:16px"><div class="stat-label">Fraud MSE (mean)</div><div class="stat-value" style="font-size:1.2rem" id="mFraudMean">&mdash;</div><div class="stat-sub" id="mFraudStd">&mdash;</div></div>
+        </div>
+      </div>
+      <div class="glass-card glass-card-3d">
+        <div class="card-header"><span class="card-title">Model Architecture</span></div>
+        <div style="font-family:var(--font-mono);font-size:.85rem;color:var(--text-secondary);line-height:2;">
+          <div>Input Layer <span style="color:var(--text-muted)">-></span> <span style="color:var(--accent-blue)">30 features</span></div>
+          <div>Dense <span style="color:var(--text-muted)">-></span> <span style="color:var(--accent-cyan)">30 (ReLU)</span></div>
+          <div>Dense <span style="color:var(--text-muted)">-></span> <span style="color:var(--accent-purple)">28 (ReLU + L2)</span></div>
+          <div>Dropout <span style="color:var(--text-muted)">-></span> <span style="color:var(--accent-orange)">0.2</span></div>
+          <div>Bottleneck <span style="color:var(--text-muted)">-></span> <span style="color:var(--accent-green)" id="mBottleneck">14</span> (ReLU + L2)</div>
+          <div>Dense <span style="color:var(--text-muted)">-></span> <span style="color:var(--accent-purple)">28 (ReLU)</span></div>
+          <div>Dropout <span style="color:var(--text-muted)">-></span> <span style="color:var(--accent-orange)">0.2</span></div>
+          <div>Dense <span style="color:var(--text-muted)">-></span> <span style="color:var(--accent-cyan)">30 (ReLU)</span></div>
+          <div>Output <span style="color:var(--text-muted)">-></span> <span style="color:var(--accent-blue)">30 (Linear)</span></div>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;">
+          <div class="badge badge-genuine">Loss: MSE</div>
+          <div class="badge badge-warning" id="mEpochsBadge">&mdash;</div>
+          <div class="badge" style="background:rgba(139,92,246,.15);color:var(--accent-purple);border:1px solid rgba(139,92,246,.3)" id="mBatchBadge">&mdash;</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-card glass-card-3d" style="margin-bottom:40px;">
+      <div class="card-header"><span class="card-title">Feature Names</span></div>
+      <div id="featureList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="/static/js/app.js"></script>
+  <script>
+    document.getElementById('navbar').innerHTML = buildNavbar('insights');
+
+    async function loadInsights() {
+      try {
+        const res = await apiCall('/analytics/model-info');
+        if (!res.ok) return;
+        const m = await res.json();
+
+        document.getElementById('mAuc').textContent = m.roc_auc ? m.roc_auc.toFixed(4) : '\u2014';
+        document.getElementById('mPrec').textContent = m.avg_precision ? m.avg_precision.toFixed(4) : '\u2014';
+        document.getElementById('mDim').textContent = m.encoding_dim || '\u2014';
+        document.getElementById('mThresh').textContent = m.threshold ? m.threshold.toFixed(6) : '\u2014';
+        document.getElementById('mNormMean').textContent = m.normal_mse_mean ? m.normal_mse_mean.toFixed(6) : '\u2014';
+        document.getElementById('mNormStd').textContent = m.normal_mse_std ? `std: ${m.normal_mse_std.toFixed(6)}` : '';
+        document.getElementById('mFraudMean').textContent = m.fraud_mse_mean ? m.fraud_mse_mean.toFixed(6) : '\u2014';
+        document.getElementById('mFraudStd').textContent = m.fraud_mse_std ? `std: ${m.fraud_mse_std.toFixed(6)}` : '';
+        document.getElementById('mBottleneck').textContent = m.encoding_dim || 14;
+        document.getElementById('mEpochsBadge').textContent = `Epochs: ${m.epochs || '?'}`;
+        document.getElementById('mBatchBadge').textContent = `Batch: ${m.batch_size || '?'}`;
+
+        if (m.roc_curve) {
+          new Chart(document.getElementById('rocChart'), {
+            type: 'line',
+            data: { labels: m.roc_curve.fpr.map(v => v.toFixed(3)),
+              datasets: [
+                { label: `ROC (AUC=${(m.roc_auc||0).toFixed(3)})`, data: m.roc_curve.tpr, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', fill: true, tension: 0.3, pointRadius: 0 },
+                { label: 'Random', data: m.roc_curve.fpr, borderColor: 'rgba(255,255,255,0.2)', borderDash: [5,5], pointRadius: 0 }
+              ]
+            },
+            options: { responsive: true, scales: {
+              y: { title: { display: true, text: 'True Positive Rate', color: '#94a3b8' }, min: 0, max: 1, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+              x: { title: { display: true, text: 'False Positive Rate', color: '#94a3b8' }, grid: { display: false }, ticks: { color: '#94a3b8', maxTicksLimit: 10 } }
+            }, plugins: { legend: { labels: { color: '#94a3b8' } } } }
+          });
+        }
+
+        if (m.confusion_matrix) {
+          const cm = m.confusion_matrix;
+          new Chart(document.getElementById('cmChart'), {
+            type: 'bar',
+            data: {
+              labels: ['True Neg', 'False Pos', 'False Neg', 'True Pos'],
+              datasets: [{
+                label: 'Count',
+                data: [cm[0][0], cm[0][1], cm[1][0], cm[1][1]],
+                backgroundColor: ['rgba(16,185,129,0.6)', 'rgba(245,158,11,0.6)', 'rgba(239,68,68,0.6)', 'rgba(59,130,246,0.6)'],
+                borderRadius: 8,
+              }]
+            },
+            options: { responsive: true, indexAxis: 'y',
+              scales: { x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }, y: { grid: { display: false }, ticks: { color: '#94a3b8' } } },
+              plugins: { legend: { display: false } }
+            }
+          });
+        }
+
+        if (m.feature_names) {
+          document.getElementById('featureList').innerHTML = m.feature_names.map(f =>
+            `<span class="badge" style="background:rgba(59,130,246,.1);color:var(--accent-blue);border:1px solid rgba(59,130,246,.2)">${f}</span>`
+          ).join('');
+        }
+      } catch(e) { console.log('Insights:', e.message); }
+    }
+
+    loadInsights();
+  </script>
+</body></html>

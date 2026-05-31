@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Smart fraud prediction scanner - analyze transactions with simple inputs">
+  <title>Predict - FraudGuard AI</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <style>
+    /* ── Smart Mode Styles ────────────────────────────────────────── */
+    .mode-toggle {
+      display: flex; gap: 4px;
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+    }
+    .mode-btn {
+      padding: 8px 20px;
+      border: none; border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-main);
+      font-size: 0.85rem; font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .mode-btn.active {
+      background: var(--gradient-primary);
+      color: #fff;
+      box-shadow: var(--shadow-glow-blue);
+    }
+    .mode-btn:hover:not(.active) { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+
+    /* Smart form layout */
+    .smart-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .smart-field {
+      position: relative;
+    }
+    .form-select {
+      width: 100%;
+      padding: 12px 14px;
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-main);
+      font-size: 0.875rem;
+      transition: var(--transition);
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+    }
+    .form-select:focus { outline: none; border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+    .form-select option { background: var(--bg-secondary); color: var(--text-primary); padding: 8px; }
+
+    /* Risk preview */
+    .risk-preview {
+      display: flex; align-items: center; gap: 16px;
+      padding: 16px 20px;
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-md);
+      margin-top: 8px;
+      transition: var(--transition);
+    }
+    .risk-preview .risk-indicator {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      transition: var(--transition);
+      flex-shrink: 0;
+    }
+    .risk-preview .risk-indicator.low { background: rgba(16,185,129,0.15); border: 2px solid var(--accent-green); }
+    .risk-preview .risk-indicator.medium { background: rgba(245,158,11,0.15); border: 2px solid var(--accent-orange); }
+    .risk-preview .risk-indicator.high { background: rgba(239,68,68,0.15); border: 2px solid var(--accent-red); }
+    .risk-indicator svg { width: 22px; height: 22px; }
+    .risk-text { font-size: 0.85rem; color: var(--text-secondary); }
+    .risk-text strong { display: block; font-size: 1rem; color: var(--text-primary); margin-bottom: 2px; }
+
+    /* Amount input styling */
+    .amount-wrapper { position: relative; }
+    .amount-wrapper .currency-symbol {
+      position: absolute;
+      top: 50%; left: 14px;
+      transform: translateY(-50%);
+      color: var(--accent-green);
+      font-weight: 700; font-size: 1rem;
+      pointer-events: none;
+    }
+    .amount-wrapper .form-input {
+      padding-left: 32px;
+      font-size: 1.1rem; font-weight: 600;
+    }
+
+    /* Scenario cards */
+    .scenario-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px; margin-top: 12px;
+    }
+    .scenario-card {
+      padding: 14px 16px;
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: var(--transition);
+      text-align: center;
+    }
+    .scenario-card:hover {
+      border-color: var(--accent-blue);
+      background: rgba(59,130,246,0.05);
+      transform: translateY(-2px);
+    }
+    .scenario-card.active {
+      border-color: var(--accent-blue);
+      background: rgba(59,130,246,0.1);
+      box-shadow: var(--shadow-glow-blue);
+    }
+    .scenario-card .scenario-icon {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      margin: 0 auto 8px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .scenario-card .scenario-icon svg { width: 22px; height: 22px; }
+    .scenario-card .scenario-icon.icon-normal { background: rgba(16,185,129,0.15); color: var(--accent-green); }
+    .scenario-card .scenario-icon.icon-online { background: rgba(59,130,246,0.15); color: var(--accent-blue); }
+    .scenario-card .scenario-icon.icon-suspicious { background: rgba(239,68,68,0.15); color: var(--accent-red); }
+    .scenario-card .scenario-icon.icon-atm { background: rgba(245,158,11,0.15); color: var(--accent-orange); }
+    .scenario-card .scenario-name { font-weight: 600; font-size: 0.85rem; color: var(--text-primary); }
+    .scenario-card .scenario-desc { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+
+    /* Info banner */
+    .info-banner {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 16px 20px;
+      background: rgba(59,130,246,0.08);
+      border: 1px solid rgba(59,130,246,0.2);
+      border-radius: var(--radius-md);
+      margin-bottom: 20px;
+    }
+    .info-banner .info-icon { flex-shrink: 0; margin-top: 2px; color: var(--accent-blue); }
+    .info-banner .info-icon svg { width: 20px; height: 20px; }
+    .info-banner p { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; }
+    .info-banner strong { color: var(--accent-blue); }
+
+    /* Transition for mode switch */
+    .mode-content { animation: fadeInUp 0.4s ease; }
+  </style>
+</head><body>
+  <div id="navbar"></div>
+  <div class="container page-3d-enter">
+    <div class="page-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+      <div>
+        <h1>Fraud Prediction Scanner</h1>
+        <p>Analyze transactions for potential fraud using AI</p>
+      </div>
+      <div class="mode-toggle" id="modeToggle">
+        <button class="mode-btn active" id="smartModeBtn" onclick="switchMode('smart')">Smart Mode</button>
+        <button class="mode-btn" id="expertModeBtn" onclick="switchMode('expert')">Expert Mode</button>
+      </div>
+    </div>
+
+    <!-- Info Banner -->
+    <div class="info-banner" id="smartBanner">
+      <span class="info-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span>
+      <p><strong>Smart Mode</strong> lets you describe a transaction in simple terms. Our AI automatically converts your inputs into the 30 technical features (V1-V28 + Time + Amount) needed by the deep learning model, simulating how a real bank payment gateway works behind the scenes.</p>
+    </div>
+
+    <!-- Threshold Control -->
+    <div class="glass-card glass-card-3d" style="margin-bottom: 24px;">
+      <div class="card-header">
+        <span class="card-title">Threshold Adjustment</span>
+        <span class="badge badge-warning" id="thresholdBadge">Default</span>
+      </div>
+      <div class="slider-container">
+        <label class="form-label" style="margin:0; min-width:70px">Threshold:</label>
+        <input type="range" class="slider" id="thresholdSlider" min="0" max="5" step="0.01" value="0">
+        <span class="slider-value" id="thresholdVal">Auto</span>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- SMART MODE FORM -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <div id="smartModeContent" class="mode-content">
+      <div class="glass-card glass-card-3d" style="margin-bottom: 24px;">
+        <div class="card-header">
+          <span class="card-title">Quick Scenarios</span>
+          <span style="font-size:0.8rem; color:var(--text-muted)">Click to auto-fill a scenario</span>
+        </div>
+        <div class="scenario-cards">
+          <div class="scenario-card" onclick="loadScenario('normal')" id="scenarioNormal">
+            <div class="scenario-icon icon-normal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18"/><path d="M16 10a4 4 0 01-8 0"/></svg></div>
+            <div class="scenario-name">Normal Purchase</div>
+            <div class="scenario-desc">Grocery store, daytime, $45</div>
+          </div>
+          <div class="scenario-card" onclick="loadScenario('online')" id="scenarioOnline">
+            <div class="scenario-icon icon-online"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+            <div class="scenario-name">Online Shopping</div>
+            <div class="scenario-desc">E-commerce, evening, $120</div>
+          </div>
+          <div class="scenario-card" onclick="loadScenario('suspicious')" id="scenarioSuspicious">
+            <div class="scenario-icon icon-suspicious"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+            <div class="scenario-name">Suspicious Activity</div>
+            <div class="scenario-desc">Night, jewelry, international, $2500</div>
+          </div>
+          <div class="scenario-card" onclick="loadScenario('atm')" id="scenarioAtm">
+            <div class="scenario-icon icon-atm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></div>
+            <div class="scenario-name">ATM Withdrawal</div>
+            <div class="scenario-desc">Evening, different city, $500</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card glass-card-3d" style="margin-bottom: 24px;">
+        <div class="card-header">
+          <span class="card-title">Transaction Details</span>
+        </div>
+        <form id="smartPredictForm">
+          <div class="smart-form-grid">
+            <!-- Amount -->
+            <div class="smart-field">
+              <label class="form-label">Transaction Amount</label>
+              <div class="amount-wrapper">
+                <span class="currency-symbol">$</span>
+                <input type="number" step="0.01" min="0.01" name="amount" class="form-input" id="smartAmount" value="149.62" required placeholder="Enter amount...">
+              </div>
+            </div>
+
+            <!-- Time of Day -->
+            <div class="smart-field">
+              <label class="form-label">Time of Transaction</label>
+              <select name="timeOfDay" class="form-select" id="smartTime">
+                <option value="morning">Morning (6 AM - 12 PM)</option>
+                <option value="afternoon" selected>Afternoon (12 PM - 5 PM)</option>
+                <option value="evening">Evening (5 PM - 10 PM)</option>
+                <option value="night">Late Night (10 PM - 6 AM)</option>
+              </select>
+            </div>
+
+            <!-- Transaction Type -->
+            <div class="smart-field">
+              <label class="form-label">Transaction Type</label>
+              <select name="txnType" class="form-select" id="smartTxnType">
+                <option value="instore" selected>In-Store (Card Swipe/Tap)</option>
+                <option value="online">Online Purchase</option>
+                <option value="atm">ATM Withdrawal</option>
+                <option value="international">International Transaction</option>
+                <option value="recurring">Recurring / Subscription</option>
+              </select>
+            </div>
+
+            <!-- Merchant Category -->
+            <div class="smart-field">
+              <label class="form-label">Merchant Category</label>
+              <select name="merchant" class="form-select" id="smartMerchant">
+                <option value="grocery" selected>Grocery / Supermarket</option>
+                <option value="restaurant">Restaurant / Food</option>
+                <option value="retail">Retail / Clothing</option>
+                <option value="electronics">Electronics / Tech</option>
+                <option value="jewelry">Jewelry / Luxury</option>
+                <option value="travel">Travel / Airlines</option>
+                <option value="gas">Gas Station</option>
+                <option value="entertainment">Entertainment</option>
+                <option value="health">Healthcare / Pharmacy</option>
+              </select>
+            </div>
+
+            <!-- Location -->
+            <div class="smart-field">
+              <label class="form-label">Transaction Location</label>
+              <select name="location" class="form-select" id="smartLocation">
+                <option value="same_city" selected>Same City (Home)</option>
+                <option value="nearby">Nearby City</option>
+                <option value="different_city">Different City</option>
+                <option value="international">International</option>
+              </select>
+            </div>
+
+            <!-- Frequency -->
+            <div class="smart-field">
+              <label class="form-label">Recent Activity Pattern</label>
+              <select name="frequency" class="form-select" id="smartFrequency">
+                <option value="normal" selected>Normal (1-3 txns/day)</option>
+                <option value="moderate">Moderate (4-6 txns/day)</option>
+                <option value="high">High (7+ txns/day)</option>
+                <option value="burst">Burst (Multiple in minutes)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Live Risk Preview -->
+          <div class="risk-preview" id="riskPreview" style="margin-top: 20px;">
+            <div class="risk-indicator low" id="previewIndicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+            <div class="risk-text">
+              <strong id="previewLabel">Low Risk Profile</strong>
+              <span id="previewDesc">This combination of inputs matches normal transaction behavior.</span>
+            </div>
+          </div>
+
+          <div style="margin-top: 24px; display: flex; gap: 12px; flex-wrap: wrap;">
+            <button type="submit" class="btn btn-primary btn-lg" id="smartSubmitBtn">Analyze Transaction</button>
+            <button type="reset" class="btn btn-outline" onclick="resetResult(); updateRiskPreview();">Clear</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- EXPERT MODE FORM (Hidden by default) -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <div id="expertModeContent" class="mode-content" style="display: none;">
+      <div class="info-banner" style="background:rgba(139,92,246,0.08); border-color:rgba(139,92,246,0.2);">
+        <span class="info-icon" style="color:var(--accent-purple)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg></span>
+        <p><strong style="color:var(--accent-purple)">Expert Mode</strong> — Enter raw PCA-transformed features (V1-V28) directly. These are the mathematical features generated by the bank's payment gateway after applying Principal Component Analysis on original transaction data.</p>
+      </div>
+      <div class="glass-card glass-card-3d" style="margin-bottom: 24px;">
+        <div class="card-header"><span class="card-title">Transaction Features (Raw PCA)</span>
+          <button class="btn btn-sm btn-danger" onclick="fillSample('fraud')">Load Fraud Sample</button>
+        </div>
+        <form id="expertPredictForm">
+          <div class="features-grid" id="featuresGrid"></div>
+          <div style="margin-top: 20px; display: flex; gap: 12px; flex-wrap: wrap;">
+            <button type="submit" class="btn btn-primary btn-lg">Analyze Transaction</button>
+            <button type="button" class="btn btn-success btn-sm" onclick="fillSample('genuine')">Load Genuine Sample</button>
+            <button type="reset" class="btn btn-outline" onclick="resetResult()">Clear</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- RESULT PANEL (Shared) -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <div class="result-panel" id="resultPanel">
+      <div class="glass-card" id="resultCard">
+        <!-- 3D Risk Visualizer -->
+        <div class="risk-3d-scene" id="riskVisualizer"></div>
+
+        <div class="big-label" id="resultLabel"></div>
+        <div class="stats-grid tilt-card">
+          <div class="stat-card blue"><div class="stat-label">Fraud Probability</div><div class="stat-value" id="resFraudProb">&mdash;</div></div>
+          <div class="stat-card red"><div class="stat-label">Risk Score</div><div class="stat-value" id="resRisk">&mdash;</div>
+            <div class="risk-meter" id="riskMeterWrap"><div class="risk-meter-fill" id="riskMeterFill" style="width:0%"></div></div>
+          </div>
+          <div class="stat-card green"><div class="stat-label">Confidence</div><div class="stat-value" id="resConf">&mdash;</div></div>
+          <div class="stat-card purple"><div class="stat-label">Response Time</div><div class="stat-value" id="resTime">&mdash;</div></div>
+        </div>
+        <div style="margin-top: 16px;">
+          <strong style="color:var(--text-secondary)">Reconstruction Error:</strong>
+          <span id="resError" style="font-family:var(--font-mono);color:var(--accent-cyan)"></span>
+        </div>
+        <div style="margin-top: 16px;" id="explanationSection">
+          <strong style="color:var(--text-secondary)">Explainable AI - Why was this flagged?</strong>
+          <ul id="explanationList" style="margin-top:8px; padding-left:20px; color:var(--text-secondary);font-size:0.85rem;"></ul>
+        </div>
+
+        <!-- Smart Mode Explanation -->
+        <div style="margin-top: 16px; display: none;" id="smartExplanation">
+          <strong style="color:var(--text-secondary)">Transaction Summary</strong>
+          <div id="smartSummaryContent" style="margin-top:8px; padding:14px 18px; background:var(--bg-glass); border-radius:var(--radius-sm); font-size:0.85rem; color:var(--text-secondary); line-height:1.8;"></div>
+        </div>
+
+        <div style="margin-top: 16px; display: flex; gap: 12px;">
+          <a class="btn btn-sm btn-outline" id="pdfLink" target="_blank">Download PDF Report</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="/static/js/app.js"></script>
+  <script src="/static/js/three-scenes.js"></script>
+  <script>
+    document.getElementById('navbar').innerHTML = buildNavbar('predict');
+
+    // ═══════════════════════════════════════════════════════════════
+    // MODE SWITCHING
+    // ═══════════════════════════════════════════════════════════════
+    let currentMode = 'smart';
+
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('smartModeBtn').classList.toggle('active', mode === 'smart');
+      document.getElementById('expertModeBtn').classList.toggle('active', mode === 'expert');
+      document.getElementById('smartModeContent').style.display = mode === 'smart' ? 'block' : 'none';
+      document.getElementById('expertModeContent').style.display = mode === 'expert' ? 'block' : 'none';
+      document.getElementById('smartBanner').style.display = mode === 'smart' ? 'flex' : 'none';
+      resetResult();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // EXPERT MODE (Original V1-V28 form)
+    // ═══════════════════════════════════════════════════════════════
+    const features = ['Time','V1','V2','V3','V4','V5','V6','V7','V8','V9','V10','V11','V12','V13','V14','V15','V16','V17','V18','V19','V20','V21','V22','V23','V24','V25','V26','V27','V28','Amount'];
+    const grid = document.getElementById('featuresGrid');
+    features.forEach(f => {
+      grid.innerHTML += `<div class="form-group"><label class="form-label">${f}</label><input type="number" step="any" name="${f}" class="form-input" value="0" required oninput="resetResult()"></div>`;
+    });
+
+    const sampleFraud = {"Time":406,"V1":-2.3122,"V2":1.9520,"V3":-1.6085,"V4":3.9979,"V5":-0.5222,"V6":-1.4266,"V7":-2.5372,"V8":1.3916,"V9":-2.7701,"V10":-2.7723,"V11":3.2021,"V12":-2.8990,"V13":-0.5952,"V14":-4.2893,"V15":0.3896,"V16":-1.1408,"V17":-2.8300,"V18":-0.0168,"V19":0.4163,"V20":0.1260,"V21":0.5170,"V22":-0.0351,"V23":-0.4655,"V24":-0.1521,"V25":-0.1678,"V26":0.0280,"V27":0.0015,"V28":0.0149,"Amount":1.0};
+    const sampleGenuine = {"Time":0,"V1":-1.3598,"V2":-0.0728,"V3":2.5363,"V4":1.3782,"V5":-0.3383,"V6":0.4624,"V7":0.2396,"V8":0.0987,"V9":0.3638,"V10":0.0908,"V11":-0.5516,"V12":-0.6178,"V13":-0.9913,"V14":-0.3112,"V15":1.4682,"V16":-0.4704,"V17":0.2080,"V18":0.0258,"V19":0.4050,"V20":0.2514,"V21":-0.0183,"V22":0.2778,"V23":-0.1105,"V24":0.0669,"V25":0.1285,"V26":-0.1891,"V27":0.1336,"V28":-0.0211,"Amount":149.62};
+
+    function fillSample(type) {
+      const data = type === 'fraud' ? sampleFraud : sampleGenuine;
+      Object.entries(data).forEach(([k,v]) => {
+        const inp = document.querySelector(`#expertPredictForm input[name="${k}"]`);
+        if (inp) inp.value = v;
+      });
+      resetResult();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // SMART MODE - Feature Generation Engine
+    // ═══════════════════════════════════════════════════════════════
+    // This simulates how a real bank's payment gateway transforms
+    // raw transaction data into PCA features (V1-V28).
+    // The patterns are derived from statistical analysis of the dataset.
+
+    function generateSmartFeatures() {
+      const amount = parseFloat(document.getElementById('smartAmount').value) || 0;
+      const timeOfDay = document.getElementById('smartTime').value;
+      const txnType = document.getElementById('smartTxnType').value;
+      const merchant = document.getElementById('smartMerchant').value;
+      const location = document.getElementById('smartLocation').value;
+      const frequency = document.getElementById('smartFrequency').value;
+
+      // ── Calculate risk factors (0 to 1 each) ──────────────────
+      let riskFactors = {};
+
+      // Amount risk: higher amounts = more suspicious
+      riskFactors.amount = amount > 2000 ? 0.9 : amount > 1000 ? 0.7 : amount > 500 ? 0.5 : amount > 200 ? 0.3 : 0.1;
+
+      // Time risk: late night is most suspicious
+      riskFactors.time = { morning: 0.1, afternoon: 0.05, evening: 0.2, night: 0.8 }[timeOfDay];
+
+      // Transaction type risk
+      riskFactors.txnType = { instore: 0.05, online: 0.3, atm: 0.2, international: 0.7, recurring: 0.05 }[txnType];
+
+      // Merchant risk
+      riskFactors.merchant = {
+        grocery: 0.05, restaurant: 0.1, retail: 0.15, electronics: 0.5,
+        jewelry: 0.7, travel: 0.4, gas: 0.1, entertainment: 0.15, health: 0.05
+      }[merchant];
+
+      // Location risk
+      riskFactors.location = { same_city: 0.05, nearby: 0.15, different_city: 0.4, international: 0.8 }[location];
+
+      // Frequency risk
+      riskFactors.frequency = { normal: 0.05, moderate: 0.2, high: 0.5, burst: 0.85 }[frequency];
+
+      // ── Overall risk score ────────────────────────────────────
+      const overallRisk = (
+        riskFactors.amount * 0.25 +
+        riskFactors.time * 0.15 +
+        riskFactors.txnType * 0.2 +
+        riskFactors.merchant * 0.15 +
+        riskFactors.location * 0.15 +
+        riskFactors.frequency * 0.1
+      );
+
+      // ── Generate V1-V28 based on risk profile ─────────────────
+      const noise = () => (Math.random() - 0.5) * 0.4;
+      const fraudShift = overallRisk;
+
+      const timeMap = { morning: 32400, afternoon: 50400, evening: 64800, night: 7200 };
+      const Time = timeMap[timeOfDay] + Math.floor(Math.random() * 7200);
+
+      const V = {};
+      V.V14 = -0.3 + noise() - fraudShift * 5.5;
+      V.V12 = -0.5 + noise() - fraudShift * 4.2;
+      V.V10 = 0.1 + noise() - fraudShift * 3.8;
+      V.V4 = 1.2 + noise() + fraudShift * 3.5;
+      V.V11 = -0.5 + noise() + fraudShift * 4.0;
+      V.V17 = 0.2 + noise() - fraudShift * 3.0;
+      V.V3 = 2.0 + noise() - fraudShift * 2.8;
+      V.V7 = 0.2 + noise() - fraudShift * 2.5;
+      V.V16 = -0.4 + noise() - fraudShift * 2.0;
+      V.V1 = -1.3 + noise() - fraudShift * 1.5;
+      V.V2 = -0.1 + noise() + fraudShift * 1.8;
+      V.V5 = -0.3 + noise() - fraudShift * 0.8;
+      V.V6 = 0.4 + noise() - fraudShift * 1.2;
+      V.V8 = 0.1 + noise() + fraudShift * 1.0;
+      V.V9 = 0.3 + noise() - fraudShift * 2.2;
+      V.V13 = -0.9 + noise() - fraudShift * 0.5;
+      V.V15 = 1.4 + noise() + fraudShift * 0.3;
+      V.V18 = 0.03 + noise() - fraudShift * 0.3;
+      V.V19 = 0.4 + noise() + fraudShift * 0.2;
+      V.V20 = 0.25 + noise() + fraudShift * 0.3;
+      V.V21 = -0.02 + noise() + fraudShift * 0.4;
+      V.V22 = 0.28 + noise() - fraudShift * 0.2;
+      V.V23 = -0.11 + noise() - fraudShift * 0.3;
+      V.V24 = 0.07 + noise() - fraudShift * 0.2;
+      V.V25 = 0.13 + noise() + fraudShift * 0.15;
+      V.V26 = -0.19 + noise() + fraudShift * 0.1;
+      V.V27 = 0.13 + noise() + fraudShift * 0.1;
+      V.V28 = -0.02 + noise() + fraudShift * 0.08;
+
+      const payload = { Time, Amount: amount };
+      for (let i = 1; i <= 28; i++) {
+        payload[`V${i}`] = parseFloat(V[`V${i}`].toFixed(6));
+      }
+
+      return { payload, overallRisk, riskFactors };
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // LIVE RISK PREVIEW (updates as user changes inputs)
+    // ═══════════════════════════════════════════════════════════════
+    const svgCheck = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+    const svgWarn = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    const svgAlert = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+
+    function updateRiskPreview() {
+      const { overallRisk } = generateSmartFeatures();
+      const indicator = document.getElementById('previewIndicator');
+      const label = document.getElementById('previewLabel');
+      const desc = document.getElementById('previewDesc');
+
+      if (overallRisk >= 0.5) {
+        indicator.className = 'risk-indicator high';
+        indicator.innerHTML = svgAlert;
+        label.textContent = 'High Risk Profile';
+        label.style.color = 'var(--accent-red)';
+        desc.textContent = 'This combination of factors indicates a potentially fraudulent transaction pattern.';
+      } else if (overallRisk >= 0.25) {
+        indicator.className = 'risk-indicator medium';
+        indicator.innerHTML = svgWarn;
+        label.textContent = 'Medium Risk Profile';
+        label.style.color = 'var(--accent-orange)';
+        desc.textContent = 'Some risk factors are elevated. The model will determine the final verdict.';
+      } else {
+        indicator.className = 'risk-indicator low';
+        indicator.innerHTML = svgCheck;
+        label.textContent = 'Low Risk Profile';
+        label.style.color = 'var(--accent-green)';
+        desc.textContent = 'This combination of inputs matches normal transaction behavior.';
+      }
+    }
+
+    // Attach live preview to all smart form inputs
+    ['smartAmount','smartTime','smartTxnType','smartMerchant','smartLocation','smartFrequency'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        updateRiskPreview();
+        resetResult();
+      });
+      document.getElementById(id).addEventListener('input', () => {
+        updateRiskPreview();
+        resetResult();
+      });
+    });
+
+    // ═══════════════════════════════════════════════════════════════
+    // QUICK SCENARIOS
+    // ═══════════════════════════════════════════════════════════════
+    const scenarios = {
+      normal: { amount: 45.30, timeOfDay: 'afternoon', txnType: 'instore', merchant: 'grocery', location: 'same_city', frequency: 'normal' },
+      online: { amount: 120.00, timeOfDay: 'evening', txnType: 'online', merchant: 'retail', location: 'same_city', frequency: 'normal' },
+      suspicious: { amount: 2500.00, timeOfDay: 'night', txnType: 'international', merchant: 'jewelry', location: 'international', frequency: 'burst' },
+      atm: { amount: 500.00, timeOfDay: 'evening', txnType: 'atm', merchant: 'gas', location: 'different_city', frequency: 'moderate' },
+    };
+
+    function loadScenario(type) {
+      const s = scenarios[type];
+      document.getElementById('smartAmount').value = s.amount;
+      document.getElementById('smartTime').value = s.timeOfDay;
+      document.getElementById('smartTxnType').value = s.txnType;
+      document.getElementById('smartMerchant').value = s.merchant;
+      document.getElementById('smartLocation').value = s.location;
+      document.getElementById('smartFrequency').value = s.frequency;
+
+      document.querySelectorAll('.scenario-card').forEach(c => c.classList.remove('active'));
+      document.getElementById(`scenario${type.charAt(0).toUpperCase() + type.slice(1)}`).classList.add('active');
+
+      updateRiskPreview();
+      resetResult();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // THRESHOLD SLIDER
+    // ═══════════════════════════════════════════════════════════════
+    const slider = document.getElementById('thresholdSlider');
+    slider.addEventListener('input', () => {
+      const v = parseFloat(slider.value);
+      document.getElementById('thresholdVal').textContent = v === 0 ? 'Auto' : v.toFixed(2);
+      document.getElementById('thresholdBadge').textContent = v === 0 ? 'Default' : 'Custom';
+    });
+
+    // ═══════════════════════════════════════════════════════════════
+    // SUBMIT HANDLER — SMART MODE
+    // ═══════════════════════════════════════════════════════════════
+    document.getElementById('smartPredictForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('smartSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Analyzing...';
+
+      try {
+        const { payload, overallRisk, riskFactors } = generateSmartFeatures();
+        const threshVal = parseFloat(slider.value);
+        if (threshVal > 0) payload.custom_threshold = threshVal;
+
+        const res = await apiCall('/predict', { method: 'POST', body: JSON.stringify(payload) });
+        if (!res.ok) throw new Error((await res.json()).detail || 'Prediction failed');
+        const r = await res.json();
+
+        showResult(r);
+
+        // Show smart summary
+        const smartExp = document.getElementById('smartExplanation');
+        smartExp.style.display = 'block';
+        const labels = {
+          timeOfDay: { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Late Night' },
+          txnType: { instore: 'In-Store', online: 'Online', atm: 'ATM', international: 'International', recurring: 'Recurring' },
+          merchant: { grocery: 'Grocery', restaurant: 'Restaurant', retail: 'Retail', electronics: 'Electronics', jewelry: 'Jewelry', travel: 'Travel', gas: 'Gas Station', entertainment: 'Entertainment', health: 'Healthcare' },
+          location: { same_city: 'Same City', nearby: 'Nearby', different_city: 'Different City', international: 'International' },
+          frequency: { normal: 'Normal', moderate: 'Moderate', high: 'High', burst: 'Burst' }
+        };
+
+        document.getElementById('smartSummaryContent').innerHTML = `
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <span><strong>Amount:</strong> $${payload.Amount.toFixed(2)}</span>
+            <span><strong>Time:</strong> ${labels.timeOfDay[document.getElementById('smartTime').value]}</span>
+            <span><strong>Type:</strong> ${labels.txnType[document.getElementById('smartTxnType').value]}</span>
+            <span><strong>Merchant:</strong> ${labels.merchant[document.getElementById('smartMerchant').value]}</span>
+            <span><strong>Location:</strong> ${labels.location[document.getElementById('smartLocation').value]}</span>
+            <span><strong>Frequency:</strong> ${labels.frequency[document.getElementById('smartFrequency').value]}</span>
+          </div>
+          <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-glass); font-size: 0.8rem; color: var(--text-muted);">
+            These simple inputs were automatically converted into 30 PCA features (V1-V28 + Time + Amount) by our risk profiling engine — simulating how a real bank payment gateway processes transactions internally.
+          </div>
+        `;
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Analyze Transaction';
+      }
+    });
+
+    // ═══════════════════════════════════════════════════════════════
+    // SUBMIT HANDLER — EXPERT MODE
+    // ═══════════════════════════════════════════════════════════════
+    document.getElementById('expertPredictForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const body = {};
+      formData.forEach((v, k) => body[k] = parseFloat(v) || 0);
+      const threshVal = parseFloat(slider.value);
+      if (threshVal > 0) body.custom_threshold = threshVal;
+
+      try {
+        const res = await apiCall('/predict', { method: 'POST', body: JSON.stringify(body) });
+        if (!res.ok) throw new Error((await res.json()).detail || 'Prediction failed');
+        const r = await res.json();
+        document.getElementById('smartExplanation').style.display = 'none';
+        showResult(r);
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+
+    // ═══════════════════════════════════════════════════════════════
+    // SHARED RESULT DISPLAY
+    // ═══════════════════════════════════════════════════════════════
+    function showResult(r) {
+      const panel = document.getElementById('resultPanel');
+      const card = document.getElementById('resultCard');
+      panel.classList.add('show');
+
+      const isFraud = r.prediction_label === 'FRAUD';
+      card.className = `glass-card ${isFraud ? 'result-fraud' : 'result-genuine'}`;
+      const lbl = document.getElementById('resultLabel');
+      lbl.textContent = r.prediction_label;
+      lbl.className = `big-label ${isFraud ? 'fraud' : 'genuine'}`;
+
+      document.getElementById('resFraudProb').textContent = (r.fraud_probability * 100).toFixed(2) + '%';
+      document.getElementById('resRisk').textContent = r.risk_score.toFixed(1);
+      document.getElementById('resConf').textContent = r.confidence.toFixed(1) + '%';
+      document.getElementById('resTime').textContent = r.response_time_ms.toFixed(1) + 'ms';
+      document.getElementById('resError').textContent = r.reconstruction_error.toFixed(8);
+
+      const riskClass = getRiskClass(r.risk_score);
+      document.getElementById('riskMeterWrap').className = `risk-meter risk-${riskClass}`;
+      document.getElementById('riskMeterFill').style.width = r.risk_score + '%';
+
+      const expList = document.getElementById('explanationList');
+      expList.innerHTML = (r.explanation || []).map(e => `<li>${e}</li>`).join('');
+
+      document.getElementById('pdfLink').href = `/api/reports/pdf/${r.transaction_id}`;
+
+      if (typeof initRiskVisualizer === 'function') {
+        initRiskVisualizer('riskVisualizer', r.risk_score);
+      }
+
+      if (isFraud) {
+        showToast('FRAUD DETECTED - Risk: ' + r.risk_score.toFixed(1) + '%', 'error', 6000);
+        voiceAlert('Warning. Fraudulent transaction detected.');
+      } else {
+        showToast('Transaction is genuine', 'success');
+      }
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function resetResult() {
+      document.getElementById('resultPanel').classList.remove('show');
+    }
+
+    // Initialize risk preview
+    updateRiskPreview();
+  </script>
+</body></html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="AI-powered credit card fraud detection system using deep learning autoencoders">
+  <title>FraudGuard AI - Credit Card Fraud Detection</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233b82f6' stroke-width='2'><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/></svg>">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <div class="container page-3d-enter">
+    <!-- Hero with 3D Globe Background -->
+    <div class="hero-3d-wrapper">
+      <div class="hero-3d-scene" id="heroGlobe"></div>
+      <div class="hero-content">
+        <h1>FraudGuard AI</h1>
+        <p>Enterprise-grade credit card fraud detection powered by deep learning autoencoders. Analyze transactions in real-time with exceptional accuracy.</p>
+        <div class="hero-actions">
+          <a href="/predict.html" class="btn btn-primary btn-lg">Scan Transaction</a>
+          <a href="/dashboard.html" class="btn btn-outline btn-lg">View Dashboard</a>
+          <a href="/simulator.html" class="btn btn-outline btn-lg">Live Simulator</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats with 3D tilt effect -->
+    <div class="stats-grid tilt-card" id="homeStats">
+      <div class="stat-card blue fade-in-up" style="animation-delay:.1s">
+        <div class="stat-label">Total Scanned</div>
+        <div class="stat-value" id="statTotal">&mdash;</div>
+        <div class="stat-sub">Transactions analyzed</div>
+      </div>
+      <div class="stat-card red fade-in-up" style="animation-delay:.2s">
+        <div class="stat-label">Fraud Detected</div>
+        <div class="stat-value" id="statFraud">&mdash;</div>
+        <div class="stat-sub">Suspicious transactions</div>
+      </div>
+      <div class="stat-card green fade-in-up" style="animation-delay:.3s">
+        <div class="stat-label">Genuine</div>
+        <div class="stat-value" id="statGenuine">&mdash;</div>
+        <div class="stat-sub">Approved transactions</div>
+      </div>
+      <div class="stat-card purple fade-in-up" style="animation-delay:.4s">
+        <div class="stat-label">Avg Response</div>
+        <div class="stat-value" id="statTime">&mdash;</div>
+        <div class="stat-sub">milliseconds</div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="glass-card glass-card-3d chart-card fade-in-up" style="animation-delay:.3s">
+        <div class="card-header">
+          <span class="card-title">Risk Score Timeline</span>
+        </div>
+        <canvas id="timelineChart"></canvas>
+      </div>
+      <div class="glass-card glass-card-3d chart-card fade-in-up" style="animation-delay:.4s">
+        <div class="card-header">
+          <span class="card-title">Fraud vs Genuine</span>
+        </div>
+        <canvas id="pieChart"></canvas>
+      </div>
+    </div>
+
+    <div class="glass-card glass-card-3d fade-in-up" style="animation-delay:.5s; margin-bottom: 40px;">
+      <div class="card-header">
+        <span class="card-title">Recent Suspicious Alerts</span>
+        <span class="badge badge-fraud" id="alertCount">0 alerts</span>
+      </div>
+      <div class="alerts-panel" id="alertsPanel">
+        <p style="color: var(--text-muted); text-align: center; padding: 20px;">No suspicious activity yet. Start scanning transactions to see alerts here.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="/static/js/app.js"></script>
+  <script src="/static/js/three-scenes.js"></script>
+  <script>
+    document.getElementById('navbar').innerHTML = buildNavbar('home');
+
+    // Initialize 3D Globe
+    initHeroGlobe('heroGlobe');
+
+    async function loadHomeData() {
+      try {
+        const [summaryRes, timelineRes] = await Promise.all([
+          apiCall('/analytics/summary'),
+          apiCall('/analytics/timeline'),
+        ]);
+
+        if (summaryRes.ok) {
+          const s = await summaryRes.json();
+          document.getElementById('statTotal').textContent = s.total_transactions.toLocaleString();
+          document.getElementById('statFraud').textContent = s.total_fraud.toLocaleString();
+          document.getElementById('statGenuine').textContent = s.total_genuine.toLocaleString();
+          document.getElementById('statTime').textContent = s.avg_response_time.toFixed(1);
+
+          new Chart(document.getElementById('pieChart'), {
+            type: 'doughnut',
+            data: {
+              labels: ['Genuine', 'Fraud'],
+              datasets: [{
+                data: [s.total_genuine, s.total_fraud],
+                backgroundColor: ['rgba(16, 185, 129, 0.7)', 'rgba(239, 68, 68, 0.7)'],
+                borderColor: ['#10b981', '#ef4444'],
+                borderWidth: 2,
+              }]
+            },
+            options: {
+              responsive: true,
+              plugins: {
+                legend: { position: 'bottom', labels: { color: '#94a3b8', font: { family: 'Inter' } } }
+              }
+            }
+          });
+        }
+
+        if (timelineRes.ok) {
+          const data = await timelineRes.json();
+          const labels = data.map((d,i) => `#${d.id || i+1}`);
+          const scores = data.map(d => d.risk_score);
+          const colors = scores.map(s => s >= 70 ? 'rgba(239,68,68,0.8)' : s >= 40 ? 'rgba(245,158,11,0.8)' : 'rgba(16,185,129,0.8)');
+
+          new Chart(document.getElementById('timelineChart'), {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Risk Score',
+                data: scores,
+                borderColor: '#3b82f6',
+                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: colors,
+                pointRadius: 4,
+              }]
+            },
+            options: {
+              responsive: true,
+              scales: {
+                y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+                x: { grid: { display: false }, ticks: { color: '#94a3b8', maxTicksLimit: 15 } }
+              },
+              plugins: { legend: { labels: { color: '#94a3b8' } } }
+            }
+          });
+
+          const fraudAlerts = data.filter(d => d.label === 'FRAUD').slice(0, 10);
+          const panel = document.getElementById('alertsPanel');
+          const countEl = document.getElementById('alertCount');
+          if (fraudAlerts.length > 0) {
+            countEl.textContent = `${fraudAlerts.length} alerts`;
+            panel.innerHTML = fraudAlerts.map(a => `
+              <div class="alert-item">
+                <span class="neon-indicator neon-red"></span>
+                <span class="alert-msg">Transaction #${a.id} - Amount: $${(a.amount||0).toFixed(2)}</span>
+                <span class="alert-risk" style="color: var(--accent-red)">${a.risk_score?.toFixed(1)}%</span>
+                <span class="alert-time">${formatTime(a.timestamp)}</span>
+              </div>
+            `).join('');
+          }
+        }
+      } catch (e) {
+        console.log('Dashboard data not yet available:', e.message);
+      }
+    }
+
+    loadHomeData();
+  </script>
+</body>
+</html>
