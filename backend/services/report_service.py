@@ -2,12 +2,16 @@
 Report Service - generates PDF fraud reports.
 """
 import os
+import tempfile
 from pathlib import Path
 from datetime import datetime
 from fpdf import FPDF
 
-REPORTS_DIR = Path(__file__).resolve().parent.parent.parent / "reports"
-REPORTS_DIR.mkdir(exist_ok=True)
+REPORTS_DIR = (
+    Path(tempfile.gettempdir()) / "fraud_reports"
+    if os.getenv("VERCEL") == "1"
+    else Path(__file__).resolve().parent.parent.parent / "reports"
+)
 
 
 def generate_pdf_report(transaction: dict, transaction_id: int) -> str:
@@ -90,6 +94,7 @@ def generate_pdf_report(transaction: dict, transaction_id: int) -> str:
     pdf.cell(0, 6, "For internal use only. Handle according to data classification policies.", new_x="LMARGIN", new_y="NEXT", align="C")
 
     filename = f"fraud_report_{transaction_id}_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.pdf"
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     filepath = REPORTS_DIR / filename
     pdf.output(str(filepath))
     return str(filepath)
